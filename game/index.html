@@ -1,0 +1,242 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Nine Lanterns — a card duel</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; }
+  body {
+    font-family: Georgia, "Times New Roman", serif; color: #f3e9d2; overflow: hidden;
+    background: radial-gradient(1200px 700px at 50% 30%, #2b2140 0%, #191126 55%, #0d0918 100%);
+  }
+  #app { height: 100%; display: flex; flex-direction: column; padding: 10px 16px 12px; }
+  header { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+  h1 { font-size: 26px; letter-spacing: 3px; font-weight: normal; }
+  h1 .lamp { color: #ffb84d; text-shadow: 0 0 14px #ff9a2e; }
+  .headbtns button, .btn {
+    font-family: inherit; cursor: pointer; border: 1px solid #8a6d3b; color: #f3e9d2;
+    background: linear-gradient(#4a3560, #34244a); border-radius: 8px; padding: 7px 14px; font-size: 15px;
+  }
+  .headbtns button:hover, .btn:hover { background: linear-gradient(#5a4375, #40305a); }
+  .btn.primary { background: linear-gradient(#c97b2d, #9c5518); border-color: #e8a558; font-size: 19px; padding: 11px 30px; }
+  .btn.primary:hover { background: linear-gradient(#dd8c3a, #b06520); }
+  #tableWrap { flex: 1; display: flex; gap: 14px; min-height: 0; margin-top: 8px; }
+  #table {
+    flex: 1; position: relative; border-radius: 46% / 12%; min-width: 0;
+    background: radial-gradient(ellipse at 50% 42%, #1e6b52 0%, #15503d 55%, #0d382b 100%);
+    border: 14px solid #4a2f1d; box-shadow: inset 0 0 90px rgba(0,0,0,.55), 0 18px 40px rgba(0,0,0,.5);
+    display: flex; flex-direction: column; align-items: center; justify-content: space-between;
+    padding: 14px 30px 16px;
+  }
+  .playerRow { display: flex; align-items: center; gap: 18px; width: 100%; justify-content: center; }
+  .plate {
+    background: rgba(10, 6, 20, .72); border: 1px solid #8a6d3b; border-radius: 12px;
+    padding: 8px 14px; text-align: center; min-width: 132px;
+  }
+  .plate .who { font-size: 15px; letter-spacing: 2px; color: #d8c49a; }
+  .plate .score { font-size: 34px; line-height: 1.05; color: #ffd98a; }
+  .plate .sub { font-size: 13px; color: #b9a888; }
+  .plate.active { border-color: #ffb84d; box-shadow: 0 0 16px rgba(255,154,46,.45); }
+  .hand { display: flex; justify-content: center; }
+  .card {
+    width: 92px; height: 132px; border-radius: 10px; background: linear-gradient(160deg, #fffdf4, #f1e6c8);
+    color: #26202e; border: 1px solid #b8a67e; box-shadow: 0 6px 14px rgba(0,0,0,.45);
+    position: relative; flex: none; user-select: none; transition: transform .16s, box-shadow .16s, filter .16s;
+  }
+  #handYou .card { margin-left: -14px; }
+  #handYou .card:first-child { margin-left: 0; }
+  .card .corner { position: absolute; top: 6px; left: 8px; text-align: center; line-height: 1; }
+  .card .corner .rank { font-size: 24px; font-weight: bold; }
+  .card .corner .suit { font-size: 17px; }
+  .card .pip { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: 52px; }
+  .card .name { position: absolute; bottom: 7px; width: 100%; text-align: center; font-size: 11px; letter-spacing: 2px; color: #6b5d43; }
+  .card .gold { position: absolute; top: 54px; left: 9px; color: #c98a12; font-size: 12px; letter-spacing: 1px; }
+  .card.trumpCard { box-shadow: 0 6px 14px rgba(0,0,0,.45), 0 0 0 2px #ffb84d, 0 0 18px rgba(255,154,46,.65); }
+  .card.moonCard { background: linear-gradient(160deg, #2c2450, #171233); color: #e8e2ff; border-color: #7a68c9; }
+  .card.moonCard .name { color: #a99ae0; }
+  .card.legal { cursor: pointer; }
+  .card.legal:hover, .card.legal:focus { transform: translateY(-16px); outline: none; }
+  .card.illegal { filter: brightness(.62) saturate(.6); }
+  .card.picked { transform: translateY(-18px); box-shadow: 0 10px 18px rgba(0,0,0,.5), 0 0 0 3px #ffcf6e; }
+  .card .key {
+    position: absolute; bottom: -9px; left: 50%; transform: translateX(-50%);
+    background: #241a38; color: #ffd98a; border: 1px solid #8a6d3b; border-radius: 50%;
+    width: 19px; height: 19px; font-size: 12px; display: flex; align-items: center; justify-content: center;
+  }
+  .back {
+    width: 62px; height: 90px; border-radius: 8px; flex: none; margin-left: -20px;
+    background: repeating-linear-gradient(45deg, #5b2a4a 0 7px, #47203a 7px 14px);
+    border: 2px solid #d8c49a; box-shadow: 0 5px 10px rgba(0,0,0,.45);
+    display: flex; align-items: center; justify-content: center; color: #ffb84d; font-size: 24px;
+  }
+  .back:first-child { margin-left: 0; }
+  #center { display: flex; align-items: center; gap: 34px; }
+  .slot { width: 104px; height: 148px; border-radius: 12px; border: 2px dashed rgba(243,233,210,.35);
+          display: flex; align-items: center; justify-content: center; }
+  .slot .card { width: 104px; height: 148px; animation: drop .28s ease-out; }
+  .slotLabel { text-align: center; font-size: 13px; letter-spacing: 2px; color: #cfe3d6; margin-top: 5px; }
+  @keyframes drop { from { transform: translateY(-26px) rotate(-3deg); opacity: 0; } to { transform: none; opacity: 1; } }
+  #trumpBox { text-align: center; width: 128px; }
+  #trumpLamp { font-size: 54px; line-height: 1; text-shadow: 0 0 26px currentColor; }
+  #trumpBox .tname { font-size: 17px; letter-spacing: 2px; margin-top: 2px; }
+  #trumpBox .tsub { font-size: 13px; color: #cfe3d6; }
+  #banner {
+    min-height: 30px; text-align: center; font-size: 19px; color: #ffe9bb;
+    text-shadow: 0 2px 6px rgba(0,0,0,.6); padding: 2px 10px;
+  }
+  #side { width: 238px; flex: none; display: flex; flex-direction: column; gap: 10px; }
+  .panel { background: rgba(16, 10, 30, .78); border: 1px solid #5d4a7a; border-radius: 12px; padding: 12px 14px; }
+  .panel h2 { font-size: 15px; letter-spacing: 2px; color: #d8c49a; font-weight: normal; margin-bottom: 7px; }
+  .panel p, .panel li { font-size: 14.5px; line-height: 1.45; color: #e6dcc4; }
+  .panel ul { padding-left: 17px; }
+  #log { flex: 1; overflow: hidden; display: flex; flex-direction: column; justify-content: flex-end; gap: 3px; }
+  #log div { font-size: 13.5px; color: #cbbd9c; line-height: 1.35; }
+  #log div:last-child { color: #ffe9bb; }
+  .overlay {
+    position: fixed; inset: 0; background: rgba(8, 5, 18, .78); display: none;
+    align-items: center; justify-content: center; z-index: 5;
+  }
+  .overlay.show { display: flex; }
+  .sheet {
+    max-width: 640px; width: calc(100% - 40px); text-align: center; border-radius: 18px; padding: 34px 42px;
+    background: linear-gradient(170deg, #2e2148, #1b1332); border: 1px solid #8a6d3b;
+    box-shadow: 0 24px 60px rgba(0,0,0,.65);
+  }
+  .sheet h2 { font-size: 46px; font-weight: normal; letter-spacing: 4px; }
+  .sheet .tag { color: #d8c49a; font-size: 17px; margin: 8px 0 16px; line-height: 1.5; }
+  .sheet .rules { text-align: left; margin: 0 auto 20px; max-width: 500px; font-size: 15.5px; line-height: 1.55; color: #e6dcc4; }
+  .sheet .rules li { margin-bottom: 5px; }
+  .diffRow { display: flex; gap: 10px; justify-content: center; margin-bottom: 18px; }
+  .diffRow button { font-family: inherit; font-size: 16px; padding: 9px 20px; border-radius: 9px; cursor: pointer;
+    background: #241a38; color: #d8c49a; border: 1px solid #5d4a7a; }
+  .diffRow button.on { background: linear-gradient(#c97b2d, #9c5518); color: #fff3da; border-color: #e8a558; }
+  .finalScore { font-size: 30px; color: #ffd98a; margin: 6px 0 4px; }
+  .lanterns { font-size: 26px; letter-spacing: 6px; color: #ffb84d; text-shadow: 0 0 12px #ff9a2e; }
+  #status { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  @media (max-width: 980px) { #side { display: none; } .card { width: 76px; height: 110px; } }
+</style>
+</head>
+<body>
+<div id="app">
+  <header>
+    <h1><span class="lamp">✦</span> NINE LANTERNS <span class="lamp">✦</span></h1>
+    <div class="headbtns">
+      <button id="soundBtn" type="button">Sound: on</button>
+      <button id="rulesBtn" type="button">Rules</button>
+      <button id="newBtn" type="button">New match</button>
+    </div>
+  </header>
+  <div id="tableWrap">
+    <div id="table">
+      <div class="playerRow">
+        <div class="plate" id="plateKeeper">
+          <div class="who">THE KEEPER</div>
+          <div class="score" id="scoreKeeper">0</div>
+          <div class="sub" id="subKeeper">round +0 · tricks 0</div>
+        </div>
+        <div class="hand" id="handKeeper" aria-label="The Keeper's hand, face down"></div>
+        <div class="plate">
+          <div class="who">ROUND</div>
+          <div class="score" id="roundNum">–</div>
+          <div class="sub">first to 40</div>
+        </div>
+      </div>
+      <div id="center">
+        <div>
+          <div class="slot" id="slotKeeper"></div>
+          <div class="slotLabel">KEEPER</div>
+        </div>
+        <div id="trumpBox">
+          <div id="trumpLamp">✦</div>
+          <div class="tname" id="trumpName">—</div>
+          <div class="tsub">trump this round</div>
+          <div class="tsub" id="streakLine"></div>
+        </div>
+        <div>
+          <div class="slot" id="slotYou"></div>
+          <div class="slotLabel">YOU</div>
+        </div>
+      </div>
+      <div>
+        <div id="banner">Light the lanterns. Beat the Keeper to 40.</div>
+        <div class="playerRow">
+          <div class="plate" id="plateYou">
+            <div class="who">YOU</div>
+            <div class="score" id="scoreYou">0</div>
+            <div class="sub" id="subYou">round +0 · tricks 0</div>
+          </div>
+          <div class="hand" id="handYou" aria-label="Your hand"></div>
+          <div class="plate">
+            <div class="who">TARGET</div>
+            <div class="score">40</div>
+            <div class="sub">points to win</div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <aside id="side">
+      <div class="panel">
+        <h2>HOW A TRICK WORKS</h2>
+        <ul>
+          <li>Follow the led suit if you can. Trump beats the led suit.</li>
+          <li>A ☾ Moon beats anything. A later Moon beats an earlier one.</li>
+          <li>Trick = 1 pt, plus gold on either card: A 3 · K 2 · Q 1.</li>
+          <li>Win 3 tricks in a row, light a lantern: +2.</li>
+        </ul>
+      </div>
+      <div class="panel" id="logPanel">
+        <h2>TABLE TALK</h2>
+        <div id="log"></div>
+      </div>
+    </aside>
+  </div>
+</div>
+
+<div class="overlay" id="titleOverlay">
+  <div class="sheet">
+    <div class="lanterns">✦ ✦ ✦</div>
+    <h2>NINE LANTERNS</h2>
+    <p class="tag">A trick-taking duel against the Keeper. Eight cards each,
+      trump changes every round, and the gold on a card goes to whoever takes the trick —
+      even when the gold was yours.</p>
+    <ul class="rules">
+      <li>Follow suit if you can. Trump beats the led suit. A ☾ Moon beats anything.</li>
+      <li>Each trick scores 1, plus A 3 · K 2 · Q 1 for gold cards in it.</li>
+      <li>Three tricks in a row lights a lantern for +2.</li>
+      <li>Swap up to 2 cards before each round. First to 40 wins the match.</li>
+    </ul>
+    <div class="diffRow" id="diffRow">
+      <button type="button" data-diff="casual">Casual</button>
+      <button type="button" data-diff="sharp" class="on">Sharp</button>
+      <button type="button" data-diff="ruthless">Ruthless</button>
+    </div>
+    <button class="btn primary" id="startBtn" type="button">Deal the cards</button>
+    <p class="tag" style="margin-top:14px;font-size:14px">Click a card, or press 1–8. Enter confirms a swap.</p>
+  </div>
+</div>
+
+<div class="overlay" id="endOverlay">
+  <div class="sheet">
+    <div class="lanterns" id="endLanterns">✦ ✦ ✦ ✦ ✦</div>
+    <h2 id="endTitle">You win</h2>
+    <div class="finalScore" id="endScore">42 — 31</div>
+    <p class="tag" id="endTag"></p>
+    <button class="btn primary" id="againBtn" type="button">Play again</button>
+  </div>
+</div>
+
+<div class="overlay" id="roundOverlay">
+  <div class="sheet">
+    <h2 id="roundTitle" style="font-size:34px">Round over</h2>
+    <div class="finalScore" id="roundScore"></div>
+    <p class="tag" id="roundTag"></p>
+    <button class="btn primary" id="nextRoundBtn" type="button">Next round</button>
+  </div>
+</div>
+
+<p id="status" role="status" aria-live="polite"></p>
+<script type="module" src="./src/main.js"></script>
+</body>
+</html>
